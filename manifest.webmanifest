@@ -1,0 +1,27 @@
+{
+  "name": "مشاوير صنعاء | Sanaa Rides",
+  "short_name": "مشاوير صنعاء",
+  "description": "تطبيق مشاوير صنعاء مع خارطة أمانة العاصمة الكاملة، بوابة جيب، سجل السائقين، والأرشيف اليومي الدائم.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0f16",
+  "theme_color": "#f59e0b",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23141a23'/%3E%3Ccircle cx='96' cy='96' r='64' fill='%23f59e0b' fill-opacity='0.22' stroke='%23f59e0b' stroke-width='6'/%3E%3Ctext x='96' y='122' font-size='78' text-anchor='middle'%3E%F0%9F%9A%95%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='104' fill='%23141a23'/%3E%3Ccircle cx='256' cy='256' r='172' fill='%23f59e0b' fill-opacity='0.22' stroke='%23f59e0b' stroke-width='14'/%3E%3Ctext x='256' y='326' font-size='210' text-anchor='middle'%3E%F0%9F%9A%95%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

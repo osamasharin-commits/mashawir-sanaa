@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مشاوير صنعاء | Sanaa Rides</title>
+  <meta name="theme-color" content="#f59e0b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="مشاوير صنعاء" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { font-family: 'Cairo', sans-serif; box-sizing: border-box; }
+    body { background: #0b0f16; color: #f3f4f6; }
+    .card { background: #141a23; border: 1px solid rgba(245, 158, 11, 0.24); }
+    .gold-btn { background: linear-gradient(135deg, #f59e0b, #b45309); color: #fff; transition: transform .12s ease; }
+    .gold-btn:active { transform: scale(.97); }
+    .tab-active { background: linear-gradient(135deg, #f59e0b, #d97706); color: #111827; font-weight: 800; }
+    #sanaa-map { height: 460px; width: 100%; border-radius: 14px; z-index: 1; }
+    .leaflet-container { background: #0f172a; font-family: 'Cairo', sans-serif; }
+    .area-label {
+      background: rgba(11, 15, 22, 0.88);
+      color: #fde68a;
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      border-radius: 9999px;
+      padding: 1px 7px;
+      font-size: 10.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0,0,0,.55);
+      pointer-events: none;
+    }
+    .street-label {
+      background: rgba(30, 41, 59, 0.9);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 6px;
+      padding: 0 5px;
+      font-size: 9.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+  <header class="sticky top-0 z-30 bg-[#0b0f16]/95 backdrop-blur border-b border-amber-500/25">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center text-2xl">🚕</div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-xl font-black text-amber-400">مشاوير صنعاء</h1>
+            <span id="conn-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">جاهز على Netlify</span>
+          </div>
+          <p class="text-xs text-slate-400">محفظة جيب: 778812539 (100 ر.ي) • أرشيف يومي دائم</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="install-app-btn" class="hidden px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-500 text-slate-950 cursor-pointer">📲 تثبيت كتطبيق</button>
+        <button id="open-fb-modal" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 cursor-pointer">ربط Firebase</button>
+        <button id="lock-admin-btn" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-400/40 cursor-pointer">قفل الإدارة</button>
+        <button id="reset-demo-btn" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-200 border border-slate-600/50 cursor-pointer">إعادة ضبط</button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 pb-2.5 flex gap-2 overflow-x-auto">
+      <button data-tab="passenger" class="role-tab tab-active px-4 py-2 rounded-xl text-sm whitespace-nowrap cursor-pointer">🙋 الراكب</button>
+      <button data-tab="driver" class="role-tab px-4 py-2 rounded-xl text-sm bg-slate-800/80 text-slate-200 whitespace-nowrap cursor-pointer">🚖 السائق</button>
+      <button data-tab="archive" class="role-tab px-4 py-2 rounded-xl text-sm bg-slate-800/80 text-slate-200 whitespace-nowrap cursor-pointer">📚 السجلات والأرشيف</button>
+      <button data-tab="admin" class="role-tab px-4 py-2 rounded-xl text-sm bg-slate-800/80 text-slate-200 whitespace-nowrap cursor-pointer">🔒 الإدارة</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 mt-5 space-y-5">
+    <!-- PASSENGER -->
+    <section id="view-passenger" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-5 card rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-extrabold text-amber-400">اطلب مشوارك الآن</h2>
+          <button id="gps-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 cursor-pointer">📍 GPS</button>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-900 border border-amber-500/30 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>من أين: <strong id="lbl-from" class="text-emerald-400">—</strong></span>
+          <span>إلى أين: <strong id="lbl-to" class="text-rose-400">—</strong></span>
+        </div>
+        <select id="p-pickup" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"></select>
+        <select id="p-dest" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white"></select>
+        <div class="grid grid-cols-2 gap-3">
+          <input id="p-pax" type="number" min="1" max="14" value="2" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+          <select id="p-car" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white">
+            <option value="صالون">صالون</option>
+            <option value="شاص">شاص</option>
+            <option value="باص صغير">باص صغير</option>
+          </select>
+        </div>
+        <input id="p-fare" type="number" min="500" step="250" value="2500" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+        <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/40 space-y-2.5">
+          <div class="text-xs font-black text-amber-300">إلزامي: تحويل 100 ريال عبر «جيب» إلى 778812539</div>
+          <input id="p-sender" type="text" placeholder="اسم المرسل" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+          <input id="p-txid" type="text" placeholder="رقم العملية" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+        </div>
+        <button id="submit-ride-btn" class="gold-btn w-full py-3 rounded-xl text-base font-black cursor-pointer">إرسال للمراجعة والنشر 🚕</button>
+      </div>
+
+      <div class="lg:col-span-7 space-y-5">
+        <div class="card rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-sm font-black text-amber-400">🗺️ خارطة صنعاء الكاملة (المناطق والشوارع مكتوبة)</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-pick-mode="pickup" class="pick-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500 text-slate-950 cursor-pointer">تحديد الانطلاق</button>
+              <button type="button" data-pick-mode="dest" class="pick-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 text-rose-300 border border-rose-400/30 cursor-pointer">تحديد الوجهة</button>
+              <button type="button" id="toggle-labels-btn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 cursor-pointer">إخفاء/إظهار الأسماء</button>
+              <button type="button" id="fit-sanaa-btn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 text-amber-300 border border-amber-400/30 cursor-pointer">حدود صنعاء</button>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <input id="map-search-input" type="text" placeholder="ابحث عن حي أو شارع في صنعاء..." class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+            <button type="button" id="map-search-btn" class="px-3.5 py-2 rounded-xl text-xs font-black bg-amber-500/20 text-amber-300 border border-amber-400/40 cursor-pointer">بحث</button>
+          </div>
+          <div id="sanaa-map"></div>
+          <div class="flex flex-wrap justify-between gap-2 text-xs text-slate-300">
+            <span id="route-summary">المسافة التقريبية: — • الزمن: —</span>
+            <span id="route-fare-hint" class="text-emerald-400 font-bold">الأجرة المقترحة: —</span>
+          </div>
+        </div>
+        <div id="accepted-banner" class="hidden rounded-2xl p-4 bg-emerald-500/15 border border-emerald-400/50 text-emerald-200"></div>
+        <div class="card rounded-2xl p-5">
+          <div class="flex justify-between mb-3"><h2 class="text-lg font-extrabold">متابعة المشوار الحالي</h2><span id="ride-id-badge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-amber-300">—</span></div>
+          <div id="active-ride-body" class="text-sm text-slate-400">لا يوجد مشوار نشط حالياً.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DRIVER -->
+    <section id="view-driver" class="hidden space-y-5">
+      <div id="driver-taken-broadcast" class="hidden rounded-2xl p-4 bg-amber-500/15 border border-amber-400/60 text-amber-100"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 space-y-5">
+          <div class="card rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-lg font-extrabold text-amber-400">سجل السائقين الدائم</h2>
+              <div class="flex gap-1.5">
+                <button id="new-driver-btn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 cursor-pointer">+ جديد</button>
+                <button id="driver-online-btn" type="button" class="px-3 py-1 rounded-lg text-xs font-black cursor-pointer"></button>
+              </div>
+            </div>
+            <select id="d-select" class="w-full rounded-xl bg-slate-900 border border-amber-500/40 px-3 py-2 text-sm text-amber-200 font-bold"></select>
+            <input id="d-name" type="text" placeholder="الاسم الكامل" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+            <input id="d-phone" type="text" placeholder="رقم الهاتف" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+            <div class="grid grid-cols-2 gap-3">
+              <select id="d-car" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white">
+                <option value="صالون">صالون</option>
+                <option value="شاص">شاص</option>
+                <option value="باص صغير">باص صغير</option>
+              </select>
+              <input id="d-plate" type="text" placeholder="لوحة الباص / السيارة" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-[11px]">
+              <label class="p-2 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer text-center">بطاقة أمام<input id="d-id-front" type="file" accept="image/*" class="hidden" /><img id="prev-id-front" class="mt-1 h-12 w-full object-cover rounded hidden" /></label>
+              <label class="p-2 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer text-center">بطاقة خلف<input id="d-id-back" type="file" accept="image/*" class="hidden" /><img id="prev-id-back" class="mt-1 h-12 w-full object-cover rounded hidden" /></label>
+              <label class="p-2 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer text-center">صورة السائق<input id="d-photo" type="file" accept="image/*" class="hidden" /><img id="prev-photo" class="mt-1 h-12 w-full object-cover rounded hidden" /></label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="save-driver-btn" class="gold-btn py-2.5 rounded-xl text-xs font-black cursor-pointer">حفظ السائق الحالي</button>
+              <button id="register-new-driver-btn" class="py-2.5 rounded-xl text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 cursor-pointer">تسجيل سائق جديد</button>
+            </div>
+          </div>
+
+          <div class="card rounded-2xl p-5 space-y-2.5">
+            <div class="flex justify-between"><h3 class="text-sm font-black text-amber-300">تفعيل القبول: 100 ريال «جيب» (778812539)</h3><span id="d-pay-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800">غير مرسل</span></div>
+            <input id="d-sender" type="text" placeholder="اسم المرسل" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+            <input id="d-txid" type="text" placeholder="رقم العملية" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white" />
+            <button id="submit-driver-pay-btn" class="w-full py-2 rounded-xl text-xs font-black bg-sky-500/20 text-sky-300 border border-sky-400/40 cursor-pointer">إرسال التحويل للإدارة</button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 space-y-5">
+          <div class="card rounded-2xl p-5">
+            <h2 class="text-lg font-extrabold text-amber-400 mb-3">الطلبات المنشورة (قبول أو رفض)</h2>
+            <div id="driver-incoming-list" class="space-y-3"></div>
+          </div>
+          <div class="card rounded-2xl p-5">
+            <h3 class="text-base font-extrabold text-rose-300 mb-3">🔒 المشاوير التي تم أخذها (محجوزة لسائقين)</h3>
+            <div id="driver-taken-list" class="space-y-2.5"></div>
+          </div>
+          <div class="card rounded-2xl p-5">
+            <h3 class="text-base font-extrabold text-white mb-3">رحلاتي الجارية والمكتملة</h3>
+            <div id="driver-my-rides" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ARCHIVE -->
+    <section id="view-archive" class="hidden space-y-5">
+      <div class="card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-black text-amber-400">📚 السجلات والأرشيف الدائم (يوم بيومه)</h2>
+          <p class="text-xs text-slate-400">لا يُحذف عند «إعادة ضبط» أو إغلاق التطبيق.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <input id="archive-date-filter" type="date" class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-white" />
+          <button id="export-archive-btn" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 cursor-pointer">تصدير JSON</button>
+          <label class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-400/40 cursor-pointer">استيراد JSON<input id="import-archive-input" type="file" accept="application/json" class="hidden" /></label>
+        </div>
+      </div>
+      <div id="archive-days-container" class="space-y-4"></div>
+    </section>
+
+    <!-- ADMIN -->
+    <section id="view-admin" class="hidden space-y-5">
+      <div id="admin-lock-box" class="card rounded-2xl p-8 max-w-md mx-auto text-center space-y-4">
+        <div class="text-4xl">🔐</div>
+        <h2 class="text-xl font-black text-amber-400">لوحة الإدارة مقفلة</h2>
+        <input id="admin-pin-input" type="password" placeholder="الرمز السري" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-4 py-2.5 text-center text-white" />
+        <button id="unlock-admin-btn" class="gold-btn w-full py-2.5 rounded-xl text-sm font-black cursor-pointer">دخول الإدارة</button>
+        <p id="admin-lock-msg" class="text-xs text-rose-400"></p>
+      </div>
+      <div id="admin-content" class="hidden space-y-5"></div>
+    </section>
+  </main>
+
+  <!-- Firebase Modal -->
+  <div id="fb-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="card rounded-2xl p-5 w-full max-w-lg space-y-3">
+      <div class="flex justify-between"><h3 class="text-base font-black text-amber-400">ربط Firebase Firestore</h3><button id="close-fb-modal" class="text-xs text-slate-400 cursor-pointer">إغلاق</button></div>
+      <textarea id="fb-config-input" rows="6" class="w-full rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs text-emerald-300 font-mono"></textarea>
+      <div class="flex gap-2">
+        <button id="save-fb-btn" class="gold-btn flex-1 py-2 rounded-xl text-xs font-black cursor-pointer">حفظ والاتصال</button>
+        <button id="clear-fb-btn" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-rose-300 cursor-pointer">فصل</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-2xl bg-slate-900 border border-amber-400/60 text-amber-200 text-sm font-bold shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300"></div>
+
+  <script>
+    const STORAGE_KEY = 'mashawir_sanaa_live_v6';
+    const ARCHIVE_KEY = 'mashawir_sanaa_permanent_archive_v1';
+    const FB_CFG_KEY = 'mashawir_sanaa_fb_cfg';
+    const DEFAULT_PIN = '778812539';
+
+    const AREAS = [
+      { name: 'مديرية الوحدة', lat: 15.3440, lng: 44.2030 },
+      { name: 'شارع الدوحة', lat: 15.3265, lng: 44.2055 },
+      { name: 'شارع حدة', lat: 15.3185, lng: 44.2010 },
+      { name: 'التحرير', lat: 15.3547, lng: 44.2075 },
+      { name: 'باب اليمن', lat: 15.3595, lng: 44.2125 },
+      { name: 'السبعين', lat: 15.3220, lng: 44.2280 },
+      { name: 'جولة المصباحي', lat: 15.3140, lng: 44.1850 },
+      { name: 'السنينة', lat: 15.3410, lng: 44.1720 },
+      { name: 'سعوان', lat: 15.3780, lng: 44.2620 },
+      { name: 'شعوب', lat: 15.3980, lng: 44.2280 },
+      { name: 'الحصبة', lat: 15.3890, lng: 44.2040 },
+      { name: 'الجراف', lat: 15.4250, lng: 44.2080 },
+      { name: 'مطار صنعاء', lat: 15.4763, lng: 44.2197 },
+      { name: 'شميلة', lat: 15.2980, lng: 44.2120 },
+      { name: 'عصر', lat: 15.3480, lng: 44.1560 },
+      { name: 'بيت بوس', lat: 15.2680, lng: 44.1980 },
+      { name: 'حي النهضة', lat: 15.3670, lng: 44.1920 },
+      { name: 'الروضة', lat: 15.4480, lng: 44.2120 },
+      { name: 'جولة كنتاكي', lat: 15.3045, lng: 44.1995 },
+      { name: 'فج عطان', lat: 15.3280, lng: 44.1780 },
+      { name: 'ذهبان', lat: 15.4950, lng: 44.1950 }
+    ];
+    const STREETS = [
+      { name: 'شارع حدة', path: [[15.3547,44.2075],[15.3265,44.2055],[15.2980,44.2120]] },
+      { name: 'شارع الدوحة', path: [[15.3265,44.2055],[15.3240,44.2180]] },
+      { name: 'شارع الستين الغربي', path: [[15.2750,44.1750],[15.3410,44.1720],[15.4250,44.1850]] },
+      { name: 'شارع السبعين', path: [[15.2980,44.2120],[15.3220,44.2280],[15.3780,44.2620]] },
+      { name: 'شارع المطار', path: [[15.3890,44.2040],[15.4250,44.2080],[15.4763,44.2197]] }
+    ];
+    const SANAA_BOUNDS = [[15.515,44.150],[15.515,44.295],[15.245,44.295],[15.245,44.150]];
+    const STAGES = ['بانتظار مراجعة الإدارة','منشور للسائقين','تم قبول الطلب','السائق في الطريق','الرحلة جارية','اكتملت الرحلة'];
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById('install-app-btn').classList.remove('hidden');
+    });
+    document.getElementById('install-app-btn').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('install-app-btn').classList.add('hidden');
+    });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+
+    let adminUnlocked = false, failedAttempts = 0, lockoutUntil = 0, db = null;
+    let map = null, pickupMarker = null, destMarker = null, routeLine = null, labelsLayer = null, labelsVisible = true;
+    let pickMode = 'pickup', pickupCoords = { lat: AREAS[0].lat, lng: AREAS[0].lng }, destCoords = { lat: AREAS[2].lat, lng: AREAS[2].lng };
+
+    const todayKey = () => new Date().toISOString().slice(0,10);
+    const nowTime = () => new Date().toLocaleTimeString('ar-YE',{hour:'2-digit',minute:'2-digit'});
+
+    async function sha256(text) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+    }
+
+    function seedState() {
+      return {
+        commissionRate: 5, pinHash: null, activeDriverId: 'd1',
+        drivers: [{ id:'d1', name:'سائق تجريبي', phone:'770000000', car:'باص صغير', plate:'صنعاء 00000', online:true, suspended:false, docs:{front:'',back:'',photo:''}, payment:{status:'pending',sender:'',txId:''}, rejectedRides:[], createdDate:todayKey() }],
+        rides: []
+      };
+    }
+
+    function loadArchive() {
+      try { const r = localStorage.getItem(ARCHIVE_KEY); return r ? JSON.parse(r) : { days:{} }; } catch { return { days:{} }; }
+    }
+    let archive = loadArchive();
+    function ensureDay(day) { if (!archive.days[day]) archive.days[day] = { rides:{}, drivers:{} }; return archive.days[day]; }
+    function saveArchive() { try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive)); } catch {} }
+    function recordRideArchive(ride) { const d = ensureDay(ride.dateKey || todayKey()); d.rides[ride.id] = JSON.parse(JSON.stringify(ride)); saveArchive(); }
+    function recordDriverArchive(drv) { const d = ensureDay(todayKey()); d.drivers[drv.id] = JSON.parse(JSON.stringify(drv)); saveArchive(); }
+
+    function loadState() {
+      try { const r = localStorage.getItem(STORAGE_KEY); return r ? { ...seedState(), ...JSON.parse(r) } : seedState(); } catch { return seedState(); }
+    }
+    let state = loadState();
+    state.drivers.forEach(recordDriverArchive);
+    state.rides.forEach(recordRideArchive);
+
+    async function saveState() {
+      if (!state.pinHash) state.pinHash = await sha256(DEFAULT_PIN);
+      state.drivers.forEach(recordDriverArchive);
+      state.rides.forEach(recordRideArchive);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      if (db) { try { await db.collection('mashawir_sanaa').doc('state').set(state, { merge:true }); } catch {} }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.style.opacity = '1';
+      clearTimeout(window._t); window._t = setTimeout(() => { el.style.opacity = '0'; }, 2800);
+    }
+    const getDriver = (id) => state.drivers.find(d => d.id === id) || null;
+    function haversineKm(a,b) {
+      const R=6371, dLat=(b.lat-a.lat)*Math.PI/180, dLng=(b.lng-a.lng)*Math.PI/180;
+      const x=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+      return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+    }
+
+    function updateRouteCalc() {
+      document.getElementById('lbl-from').textContent = document.getElementById('p-pickup').value || '—';
+      document.getElementById('lbl-to').textContent = document.getElementById('p-dest').value || '—';
+      const km = haversineKm(pickupCoords, destCoords);
+      const mins = Math.max(3, Math.round(km*3.2));
+      const suggested = Math.max(1000, Math.round((800+km*550)/250)*250);
+      document.getElementById('route-summary').textContent = `المسافة: ${km.toFixed(1)} كم • الزمن: ~${mins} د`;
+      document.getElementById('route-fare-hint').textContent = `الأجرة المقترحة: ${suggested.toLocaleString()} ر.ي`;
+      document.getElementById('p-fare').value = suggested;
+    }
+
+    function initMap() {
+      if (typeof L === 'undefined' || map) return;
+      map = L.map('sanaa-map', { maxBounds: SANAA_BOUNDS, maxBoundsViscosity: 0.7 }).setView([15.355,44.207],12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'&copy; OpenStreetMap', minZoom:11, maxZoom:18 }).addTo(map);
+      L.rectangle(SANAA_BOUNDS, { color:'#f59e0b', weight:1.5, fill:false, dashArray:'8,6' }).addTo(map);
+      labelsLayer = L.layerGroup().addTo(map);
+
+      STREETS.forEach(st => {
+        L.polyline(st.path, { color:'#38bdf8', weight:3, opacity:0.65 }).addTo(labelsLayer);
+        const mid = st.path[Math.floor(st.path.length/2)];
+        L.marker(mid, { icon: L.divIcon({ className:'', html:`<div class="street-label">${st.name}</div>`, iconSize:[90,18], iconAnchor:[45,9] }), interactive:false }).addTo(labelsLayer);
+      });
+
+      AREAS.forEach((area, i) => {
+        L.circleMarker([area.lat,area.lng], { radius:5, color:'#fbbf24', fillColor:'#f59e0b', fillOpacity:0.9 }).addTo(map)
+          .on('click', () => {
+            if (pickMode==='pickup') { pickupCoords={lat:area.lat,lng:area.lng}; document.getElementById('p-pickup').selectedIndex=i; showToast(`الانطلاق: ${area.name}`); }
+            else { destCoords={lat:area.lat,lng:area.lng}; document.getElementById('p-dest').selectedIndex=i; showToast(`الوجهة: ${area.name}`); }
+            window._syncMapMarkers?.();
+          });
+        L.marker([area.lat,area.lng], { icon: L.divIcon({ className:'', html:`<div class="area-label">${area.name}</div>`, iconSize:[110,20], iconAnchor:[55,-4] }), interactive:false }).addTo(labelsLayer);
+      });
+
+      const mkIcon = (color) => L.divIcon({ className:'', html:`<div style="width:20px;height:20px;border-radius:9999px;background:${color};border:3px solid #fff"></div>`, iconSize:[20,20], iconAnchor:[10,10] });
+      pickupMarker = L.marker([pickupCoords.lat,pickupCoords.lng], { icon:mkIcon('#10b981'), draggable:true }).addTo(map);
+      destMarker = L.marker([destCoords.lat,destCoords.lng], { icon:mkIcon('#f43f5e'), draggable:true }).addTo(map);
+      routeLine = L.polyline([[pickupCoords.lat,pickupCoords.lng],[destCoords.lat,destCoords.lng]], { color:'#f59e0b', weight:4, dashArray:'6,6' }).addTo(map);
+
+      const syncMarkers = () => {
+        pickupMarker.setLatLng([pickupCoords.lat,pickupCoords.lng]);
+        destMarker.setLatLng([destCoords.lat,destCoords.lng]);
+        routeLine.setLatLngs([[pickupCoords.lat,pickupCoords.lng],[destCoords.lat,destCoords.lng]]);
+        updateRouteCalc();
+      };
+      pickupMarker.on('dragend', e => { pickupCoords={lat:e.target.getLatLng().lat,lng:e.target.getLatLng().lng}; syncMarkers(); });
+      destMarker.on('dragend', e => { destCoords={lat:e.target.getLatLng().lat,lng:e.target.getLatLng().lng}; syncMarkers(); });
+      map.on('click', e => {
+        if (pickMode==='pickup') pickupCoords={lat:e.latlng.lat,lng:e.latlng.lng}; else destCoords={lat:e.latlng.lat,lng:e.latlng.lng};
+        syncMarkers();
+      });
+      window._syncMapMarkers = syncMarkers;
+      updateRouteCalc();
+    }
+
+    document.getElementById('toggle-labels-btn').addEventListener('click', () => {
+      if (!map || !labelsLayer) return;
+      labelsVisible = !labelsVisible;
+      if (labelsVisible) labelsLayer.addTo(map); else map.removeLayer(labelsLayer);
+    });
+    document.getElementById('fit-sanaa-btn').addEventListener('click', () => map?.fitBounds(SANAA_BOUNDS));
+
+    async function searchSanaaPlace() {
+      const q = document.getElementById('map-search-input').value.trim();
+      if (!q) return;
+      const idx = AREAS.findIndex(a => a.name.includes(q));
+      if (idx>=0) { map?.setView([AREAS[idx].lat,AREAS[idx].lng],15); return; }
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q+' Sanaa Yemen')}`);
+        const data = await res.json();
+        if (data?.[0]) map?.setView([parseFloat(data[0].lat),parseFloat(data[0].lon)],15);
+      } catch {}
+    }
+    document.getElementById('map-search-btn').addEventListener('click', searchSanaaPlace);
+    document.getElementById('map-search-input').addEventListener('keydown', e => { if (e.key==='Enter') searchSanaaPlace(); });
+
+    document.querySelectorAll('.pick-mode-btn').forEach(btn => btn.addEventListener('click', () => {
+      pickMode = btn.dataset.pickMode;
+      document.querySelectorAll('.pick-mode-btn').forEach(b => {
+        const active = b.dataset.pickMode===pickMode;
+        b.className = active ? `pick-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${pickMode==='pickup'?'bg-emerald-500 text-slate-950':'bg-rose-500 text-white'}` : 'pick-mode-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 text-slate-300 border border-slate-600/40 cursor-pointer';
+      });
+    }));
+
+    function populateAreas() {
+      const pSel = document.getElementById('p-pickup'), dSel = document.getElementById('p-dest');
+      pSel.innerHTML = AREAS.map((a,i)=>`<option value="${a.name}">${a.name}</option>`).join('');
+      dSel.innerHTML = AREAS.map((a,i)=>`<option value="${a.name}" ${i===2?'selected':''}>${a.name}</option>`).join('');
+      pSel.addEventListener('change', () => { const a=AREAS[pSel.selectedIndex]; pickupCoords={lat:a.lat,lng:a.lng}; window._syncMapMarkers?.(); });
+      dSel.addEventListener('change', () => { const a=AREAS[dSel.selectedIndex]; destCoords={lat:a.lat,lng:a.lng}; window._syncMapMarkers?.(); });
+    }
+
+    document.querySelectorAll('.role-tab').forEach(btn => btn.addEventListener('click', () => {
+      const tab = btn.dataset.tab;
+      document.querySelectorAll('.role-tab').forEach(b => { b.classList.toggle('tab-active',b.dataset.tab===tab); b.classList.toggle('bg-slate-800/80',b.dataset.tab!==tab); });
+      ['passenger','driver','archive','admin'].forEach(v => document.getElementById('view-'+v).classList.toggle('hidden',v!==tab));
+      if (tab!=='admin') lockAdmin(false);
+      if (tab==='passenger' && map) setTimeout(()=>map.invalidateSize(),120);
+      renderAll();
+    }));
+
+    function lockAdmin(toast=true) {
+      adminUnlocked=false;
+      document.getElementById('admin-content').innerHTML='';
+      document.getElementById('admin-content').classList.add('hidden');
+      document.getElementById('admin-lock-box').classList.remove('hidden');
+      document.getElementById('lock-admin-btn').classList.add('hidden');
+      if (toast) showToast('تم قفل الإدارة');
+    }
+    document.getElementById('lock-admin-btn').addEventListener('click', () => lockAdmin(true));
+    document.getElementById('unlock-admin-btn').addEventListener('click', async () => {
+      if (Date.now()<lockoutUntil) { document.getElementById('admin-lock-msg').textContent='مقفل مؤقتاً'; return; }
+      const pin = document.getElementById('admin-pin-input').value.trim();
+      if (!state.pinHash) state.pinHash = await sha256(DEFAULT_PIN);
+      if ((await sha256(pin))===state.pinHash) {
+        adminUnlocked=true; failedAttempts=0;
+        document.getElementById('admin-lock-box').classList.add('hidden');
+        document.getElementById('admin-content').classList.remove('hidden');
+        document.getElementById('lock-admin-btn').classList.remove('hidden');
+        renderAdmin();
+      } else {
+        failedAttempts++;
+        if (failedAttempts>=3) { lockoutUntil=Date.now()+60000; failedAttempts=0; }
+        document.getElementById('admin-lock-msg').textContent='الرمز غير صحيح';
+      }
+    });
+
+    document.getElementById('gps-btn').addEventListener('click', () => {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(p => { pickupCoords={lat:p.coords.latitude,lng:p.coords.longitude}; window._syncMapMarkers?.(); map?.setView([pickupCoords.lat,pickupCoords.lng],15); });
+    });
+
+    document.getElementById('submit-ride-btn').addEventListener('click', async () => {
+      const pickup=document.getElementById('p-pickup').value, dest=document.getElementById('p-dest').value;
+      const pax=Math.max(1,Number(document.getElementById('p-pax').value||1));
+      const car=document.getElementById('p-car').value, fare=Math.max(500,Number(document.getElementById('p-fare').value||2000));
+      const sender=document.getElementById('p-sender').value.trim(), txId=document.getElementById('p-txid').value.trim();
+      if (!sender || !txId) return showToast('أدخل اسم المرسل ورقم العملية');
+      const ride = { id:'R-'+Math.floor(200+Math.random()*799), dateKey:todayKey(), createdAt:nowTime(), pickup, dest, pax, car, fare, stageIdx:0, driverId:null, locked:false, payment:{sender,txId,status:'pending'} };
+      state.rides.unshift(ride);
+      document.getElementById('p-sender').value=''; document.getElementById('p-txid').value='';
+      await saveState(); renderAll(); showToast('تم إرسال الطلب');
+    });
+
+    function readImage(id,key){ document.getElementById(id).addEventListener('change',e=>{ const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ const d=getDriver(state.activeDriverId)||state.drivers[0]; d.docs[key]=r.result; saveState(); renderDriver(); }; r.readAsDataURL(f); }); }
+    readImage('d-id-front','front'); readImage('d-id-back','back'); readImage('d-photo','photo');
+
+    document.getElementById('save-driver-btn').addEventListener('click', async () => {
+      const d=getDriver(state.activeDriverId)||state.drivers[0];
+      d.name=document.getElementById('d-name').value.trim()||d.name;
+      d.phone=document.getElementById('d-phone').value.trim()||d.phone;
+      d.car=document.getElementById('d-car').value; d.plate=document.getElementById('d-plate').value.trim()||d.plate;
+      await saveState(); renderAll(); showToast('تم حفظ السائق');
+    });
+
+    document.getElementById('register-new-driver-btn').addEventListener('click', async () => {
+      const name=document.getElementById('d-name').value.trim(), phone=document.getElementById('d-phone').value.trim(), plate=document.getElementById('d-plate').value.trim();
+      if (!name || !phone) return showToast('أدخل اسم السائق ورقم الهاتف');
+      const d={ id:'d-'+Date.now().toString().slice(-5), name, phone, car:document.getElementById('d-car').value, plate:plate||'صنعاء جديد', online:true, suspended:false, docs:{front:'',back:'',photo:''}, payment:{status:'pending',sender:'',txId:''}, rejectedRides:[], createdDate:todayKey() };
+      state.drivers.push(d); state.activeDriverId=d.id;
+      await saveState(); renderAll(); showToast('تم تسجيل السائق في السجل الدائم');
+    });
+
+    document.getElementById('new-driver-btn').addEventListener('click', () => {
+      ['d-name','d-phone','d-plate','d-sender','d-txid'].forEach(id=>document.getElementById(id).value='');
+      showToast('أدخل بيانات السائق الجديد');
+    });
+
+    document.getElementById('submit-driver-pay-btn').addEventListener('click', async () => {
+      const d=getDriver(state.activeDriverId)||state.drivers[0];
+      const sender=document.getElementById('d-sender').value.trim(), txId=document.getElementById('d-txid').value.trim();
+      if (!sender || !txId) return showToast('أدخل اسم المرسل ورقم العملية');
+      d.payment={sender,txId,status:'pending'}; await saveState(); renderAll(); showToast('تم إرسال التحويل');
+    });
+
+    document.getElementById('driver-online-btn').addEventListener('click', async () => {
+      const d=getDriver(state.activeDriverId)||state.drivers[0];
+      if (d.suspended) return; d.online=!d.online; await saveState(); renderAll();
+    });
+
+    async function acceptRide(rideId) {
+      const d=getDriver(state.activeDriverId)||state.drivers[0];
+      if (!d||d.suspended||!d.online) return showToast('فعّل الاتصال أولاً');
+      if (d.payment?.status!=='approved') return showToast('يجب اعتماد 100 ريال أولاً');
+      const r=state.rides.find(x=>x.id===rideId);
+      if (!r||r.stageIdx!==1||r.locked||r.driverId) return showToast('تم أخذ المشوار');
+      r.driverId=d.id; r.locked=true; r.stageIdx=2; r.acceptedAt=nowTime(); r.acceptedDate=todayKey();
+      await saveState(); renderAll(); showToast('تم قبول المشوار وقفه لصالحك');
+    }
+
+    async function rejectRideByDriver(rideId) {
+      const d=getDriver(state.activeDriverId)||state.drivers[0];
+      d.rejectedRides=d.rejectedRides||[];
+      if (!d.rejectedRides.includes(rideId)) d.rejectedRides.push(rideId);
+      await saveState(); renderAll(); showToast('تم رفض المشوار');
+    }
+
+    async function advanceStage(rideId) { const r=state.rides.find(x=>x.id===rideId); if(r&&r.stageIdx<5){ r.stageIdx++; await saveState(); renderAll(); } }
+    async function reviewRide(rideId,action){ const r=state.rides.find(x=>x.id===rideId); if(!r)return; if(action==='publish'){r.payment.status='approved';r.stageIdx=1;}else{r.payment.status='rejected';r.stageIdx=-1;} await saveState(); renderAll(); }
+    async function reviewDriverPay(driverId,action){ const d=getDriver(driverId); if(!d)return; d.payment.status=action==='approve'?'approved':'rejected'; await saveState(); renderAll(); }
+    async function deleteDriver(driverId){ if(state.drivers.length<=1)return; state.drivers=state.drivers.filter(d=>d.id!==driverId); if(state.activeDriverId===driverId)state.activeDriverId=state.drivers[0].id; await saveState(); renderAll(); }
+
+    function renderPassenger() {
+      const active = state.rides.find(r=>r.stageIdx>=0&&r.stageIdx<5)||state.rides[0];
+      const banner = document.getElementById('accepted-banner');
+      if (active && active.driverId && active.stageIdx>=2) {
+        const drv=getDriver(active.driverId);
+        banner.classList.remove('hidden');
+        banner.innerHTML=`<div class="font-black">تم السائق قبولك — المشوار مقفل لصالحك</div><div class="text-xs">السائق: <strong>${drv?.name||''}</strong> • ${drv?.phone||''} • لوحة: <strong>${drv?.plate||''}</strong></div>`;
+      } else banner.classList.add('hidden');
+      const badge=document.getElementById('ride-id-badge'), body=document.getElementById('active-ride-body');
+      if (!active) { badge.textContent='—'; body.textContent='لا يوجد مشوار نشط حالياً.'; }
+      else { badge.textContent=`${active.id} • ${active.stageIdx<0?'مرفوض':STAGES[active.stageIdx]}`; body.innerHTML=`<div class="flex justify-between"><strong>${active.pickup} ← ${active.dest}</strong><span class="text-emerald-400 font-bold">${active.fare.toLocaleString()} ر.ي</span></div>`; }
+    }
+
+    function renderDriver() {
+      const d=getDriver(state.activeDriverId)||state.drivers[0];
+      document.getElementById('d-select').innerHTML=state.drivers.map(x=>`<option value="${x.id}" ${x.id===d.id?'selected':''}>${x.name} (${x.phone})</option>`).join('');
+      document.getElementById('d-name').value=d.name; document.getElementById('d-phone').value=d.phone; document.getElementById('d-car').value=d.car; document.getElementById('d-plate').value=d.plate;
+      if(d.docs?.front){const i=document.getElementById('prev-id-front');i.src=d.docs.front;i.classList.remove('hidden');}
+      if(d.docs?.back){const i=document.getElementById('prev-id-back');i.src=d.docs.back;i.classList.remove('hidden');}
+      if(d.docs?.photo){const i=document.getElementById('prev-photo');i.src=d.docs.photo;i.classList.remove('hidden');}
+      const badge=document.getElementById('d-pay-badge');
+      badge.textContent=d.payment?.status==='approved'?'معتمد':(d.payment?.status==='pending'?'بانتظار الإدارة':'غير مرسل');
+      const btn=document.getElementById('driver-online-btn');
+      btn.textContent=d.online?'🟢 متصل':'⚫ غير متصل';
+      btn.className=d.online?'px-3 py-1 rounded-lg text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 cursor-pointer':'px-3 py-1 rounded-lg text-xs font-black bg-slate-700 text-slate-300 cursor-pointer';
+
+      const takenRides=state.rides.filter(r=>r.driverId&&r.stageIdx>=2);
+      const broadcast=document.getElementById('driver-taken-broadcast');
+      if (takenRides.length) {
+        const last=takenRides[0], taker=getDriver(last.driverId);
+        broadcast.classList.remove('hidden');
+        broadcast.innerHTML=`<div class="font-black">📢 تم أخذ الراكب (${last.pickup} ← ${last.dest}) بواسطة السائق: ${taker?.name||'سائق'}</div>`;
+      } else broadcast.classList.add('hidden');
+
+      const rejected=d.rejectedRides||[];
+      const available=state.rides.filter(r=>r.stageIdx===1&&!r.locked&&!rejected.includes(r.id));
+      const canAccept=d.payment?.status==='approved'&&!d.suspended&&d.online;
+      document.getElementById('driver-incoming-list').innerHTML=available.length?available.map(r=>`
+        <div class="p-3.5 rounded-xl bg-slate-900 border border-amber-500/25 flex flex-wrap justify-between items-center gap-2">
+          <div class="text-sm"><div class="font-bold">${r.pickup} ← ${r.dest}</div><div class="text-xs text-slate-400">${r.car} • ${r.pax} ركاب • <span class="text-emerald-400 font-bold">${r.fare.toLocaleString()} ر.ي</span></div></div>
+          <div class="flex gap-2">
+            <button onclick="acceptRide('${r.id}')" ${canAccept?'':'disabled'} class="px-3 py-1.5 rounded-xl text-xs font-black ${canAccept?'gold-btn cursor-pointer':'bg-slate-800 text-slate-500'}">قبول ✓</button>
+            <button onclick="rejectRideByDriver('${r.id}')" class="px-3 py-1.5 rounded-xl text-xs font-black bg-rose-500/20 text-rose-300 border border-rose-400/40 cursor-pointer">رفض ✕</button>
+          </div>
+        </div>`).join(''):'<div class="text-xs text-slate-400">لا توجد طلبات متاحة حالياً.</div>';
+
+      document.getElementById('driver-taken-list').innerHTML=takenRides.length?takenRides.map(r=>{
+        const taker=getDriver(r.driverId);
+        return `<div class="p-3 rounded-xl bg-slate-900 border border-rose-500/30 flex justify-between items-center text-xs">
+          <div><strong class="text-amber-300">${r.id}</strong>: ${r.pickup} ← ${r.dest} • السائق: <strong class="text-emerald-300">${taker?.name||''}</strong> (${taker?.plate||''})</div>
+          <span class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-black">محجوز</span>
+        </div>`;
+      }).join(''):'<div class="text-xs text-slate-400">لا توجد مشاوير مأخوذة حالياً.</div>';
+
+      const mine=state.rides.filter(r=>r.driverId===d.id);
+      document.getElementById('driver-my-rides').innerHTML=mine.length?mine.map(r=>`
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex justify-between items-center text-xs">
+          <div><strong>${r.id}</strong>: ${r.pickup} ← ${r.dest} (${STAGES[r.stageIdx]})</div>
+          ${r.stageIdx<5?`<button onclick="advanceStage('${r.id}')" class="px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 cursor-pointer">تحديث</button>`:'<span class="text-emerald-400 font-bold">مكتملة ✓</span>'}
+        </div>`).join(''):'<div class="text-xs text-slate-400">لا توجد رحلات لك.</div>';
+    }
+
+    document.getElementById('d-select').addEventListener('change', e => { state.activeDriverId=e.target.value; saveState(); renderDriver(); });
+
+    function renderArchive() {
+      const filterDate=document.getElementById('archive-date-filter').value;
+      const days=Object.keys(archive.days).sort().reverse().filter(k=>!filterDate||k===filterDate);
+      const container=document.getElementById('archive-days-container');
+      if (!days.length) { container.innerHTML='<div class="card rounded-2xl p-6 text-xs text-slate-400">لا توجد سجلات مؤرشفة لهذا التاريخ.</div>'; return; }
+      container.innerHTML=days.map(day=>{
+        const d=archive.days[day], rides=Object.values(d.rides||{}), drivers=Object.values(d.drivers||{});
+        return `<div class="card rounded-2xl p-5 space-y-3">
+          <div class="flex justify-between items-center"><h3 class="text-base font-black text-amber-400">📅 يوم ${day}</h3><span class="text-xs text-slate-400">${rides.length} مشوار • ${drivers.length} سائق</span></div>
+          <div class="space-y-2">${rides.map(r=>{ const drv=getDriver(r.driverId); return `<div class="p-2.5 rounded-xl bg-slate-900 text-xs flex justify-between"><span><strong>${r.id}</strong>: ${r.pickup} ← ${r.dest} • السائق: ${drv?.name||'لم يُؤخذ'}</span><span class="text-emerald-400 font-bold">${Number(r.fare||0).toLocaleString()} ر.ي</span></div>`; }).join('')}</div>
+        </div>`;
+      }).join('');
+    }
+
+    document.getElementById('archive-date-filter').addEventListener('change', renderArchive);
+    document.getElementById('export-archive-btn').addEventListener('click', () => {
+      const blob=new Blob([JSON.stringify(archive,null,2)],{type:'application/json'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`mashawir-sanaa-archive-${todayKey()}.json`; a.click();
+    });
+    document.getElementById('import-archive-input').addEventListener('change', e => {
+      const f=e.target.files[0]; if(!f)return; const r=new FileReader();
+      r.onload=()=>{ try{ const imp=JSON.parse(r.result); if(imp?.days){ Object.entries(imp.days).forEach(([day,val])=>{ const cur=ensureDay(day); cur.rides={...cur.rides,...(val.rides||{})}; cur.drivers={...cur.drivers,...(val.drivers||{})}; }); saveArchive(); renderArchive(); showToast('تم استيراد الأرشيف'); } }catch{ showToast('ملف غير صالح'); } };
+      r.readAsText(f);
+    });
+
+    function renderAdmin() {
+      if (!adminUnlocked) return;
+      const pendingRides=state.rides.filter(r=>r.stageIdx===0);
+      document.getElementById('admin-content').innerHTML=`
+        <div class="card rounded-2xl p-5 space-y-3">
+          <h3 class="text-base font-black text-amber-400">مراجعة تحويلات الركاب</h3>
+          ${pendingRides.length?pendingRides.map(r=>`<div class="p-3 rounded-xl bg-slate-900 flex justify-between items-center text-xs"><div><strong>${r.id}</strong>: ${r.pickup} ← ${r.dest} (${r.payment.txId})</div><div class="flex gap-2"><button onclick="reviewRide('${r.id}','publish')" class="px-3 py-1 rounded bg-emerald-500/20 text-emerald-300 cursor-pointer">نشر</button><button onclick="reviewRide('${r.id}','reject')" class="px-3 py-1 rounded bg-rose-500/20 text-rose-300 cursor-pointer">رفض</button></div></div>`).join(''):'<div class="text-xs text-slate-400">لا توجد طلبات معلقة.</div>'}
+        </div>
+        <div class="card rounded-2xl p-5 space-y-3">
+          <h3 class="text-base font-black text-amber-400">السائقون المسجلون (${state.drivers.length})</h3>
+          ${state.drivers.map(d=>`<div class="p-3 rounded-xl bg-slate-900 flex justify-between items-center text-xs"><div><strong>${d.name}</strong> (${d.phone}) • ${d.payment?.status||'—'}</div><div class="flex gap-2"><button onclick="reviewDriverPay('${d.id}','approve')" class="px-3 py-1 rounded bg-emerald-500/20 text-emerald-300 cursor-pointer">اعتماد</button><button onclick="reviewDriverPay('${d.id}','reject')" class="px-3 py-1 rounded bg-rose-500/20 text-rose-300 cursor-pointer">رفض</button><button onclick="deleteDriver('${d.id}')" class="px-3 py-1 rounded bg-slate-800 text-rose-300 cursor-pointer">حذف</button></div></div>`).join('')}
+        </div>`;
+    }
+
+    function renderAll(){ renderPassenger(); renderDriver(); renderArchive(); renderAdmin(); }
+
+    document.getElementById('open-fb-modal').addEventListener('click',()=>{ document.getElementById('fb-config-input').value=localStorage.getItem(FB_CFG_KEY)||''; document.getElementById('fb-modal').classList.remove('hidden'); });
+    document.getElementById('close-fb-modal').addEventListener('click',()=>document.getElementById('fb-modal').classList.add('hidden'));
+    document.getElementById('clear-fb-btn').addEventListener('click',()=>{ localStorage.removeItem(FB_CFG_KEY); db=null; showToast('تم الفصل'); });
+    document.getElementById('save-fb-btn').addEventListener('click',async()=>{ try{ const cfg=JSON.parse(document.getElementById('fb-config-input').value.trim()); localStorage.setItem(FB_CFG_KEY,JSON.stringify(cfg)); await connectFirebase(cfg); document.getElementById('fb-modal').classList.add('hidden'); }catch{ showToast('JSON غير صحيح'); } });
+
+    async function connectFirebase(cfg){
+      if(!cfg?.projectId)return;
+      const load=src=>new Promise((res,rej)=>{ if(document.querySelector(`script[src="${src}"]`))return res(); const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s); });
+      await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+      await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js');
+      const app=firebase.apps.length?firebase.app():firebase.initializeApp(cfg);
+      db=app.firestore();
+      db.collection('mashawir_sanaa').doc('state').onSnapshot(snap=>{ if(snap.exists){ state={...seedState(),...snap.data()}; state.drivers.forEach(recordDriverArchive); state.rides.forEach(recordRideArchive); renderAll(); } });
+      document.getElementById('conn-badge').textContent='متصل بـ Firebase ✓';
+    }
+
+    document.getElementById('reset-demo-btn').addEventListener('click',async()=>{ state=seedState(); await saveState(); renderAll(); showToast('تمت إعادة الضبط (الأرشيف محفوظ)'); });
+
+    populateAreas(); initMap(); renderAll();
+    const savedCfg=localStorage.getItem(FB_CFG_KEY); if(savedCfg){ try{ connectFirebase(JSON.parse(savedCfg)); }catch{} }
+  </script>
+</body>
+</html>
